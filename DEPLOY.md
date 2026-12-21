@@ -6,6 +6,8 @@ We strongly recommend **PythonAnywhere** for a free, persistent deployment.
 
 ---
 
+> **Database safety:** The `generate_synthetic_data` management command deletes every existing Event before inserting demo records, including an intentionally invalid record. It is not a migration or an incremental import. Use it only with a fresh disposable database after confirming which database Django is connected to; never use it to initialize or refresh a database holding real event records. `migrate` is sufficient to create the schema.
+
 ## Primary Recommended Deployment: PythonAnywhere (Free Tier)
 
 PythonAnywhere provides a persistent disk on its free tier, ensuring your SQLite database and chart PNGs survive application restarts.
@@ -16,7 +18,7 @@ PythonAnywhere provides a persistent disk on its free tier, ensuring your SQLite
 2. **Open a Bash Console**: From your dashboard, click **Consoles** -> **Bash**.
 3. **Clone the Repository**:
    ```bash
-   git clone https://github.com/<your-username>/aventix.git
+   git clone https://github.com/AkshatSingh-CS/AVENTIX.git aventix
    cd aventix
    ```
 4. **Create a Virtual Environment**:
@@ -63,7 +65,6 @@ PythonAnywhere provides a persistent disk on its free tier, ensuring your SQLite
    - Go back to your **Bash console** (ensure the virtualenv is active) and run:
      ```bash
      python manage.py migrate
-     python manage.py generate_synthetic_data
      python manage.py collectstatic --noinput
      ```
 10. **Map Static and Media Files**:
@@ -83,7 +84,7 @@ PythonAnywhere provides a persistent disk on its free tier, ensuring your SQLite
 **WARNING: Ephemeral Filesystem Limitation**
 Render's free web services use an ephemeral filesystem. Every time your app spins down (after inactivity) or redeploys, **all data written to SQLite and all generated Matplotlib charts in the media folder will be permanently wiped.**
 
-Only use this method if you are fine with data resetting constantly (e.g., you will manually re-run `generate_synthetic_data` upon every visit), or if you plan to upgrade to a paid instance with a persistent disk attached.
+Only use ephemeral SQLite for disposable demos. A persistent database is necessary for real event records. Re-running `generate_synthetic_data` is a destructive reset and is not a recovery strategy.
 
 ### Instructions
 
@@ -101,9 +102,8 @@ Only use this method if you are fine with data resetting constantly (e.g., you w
 7. Once deployed, you must open the **Shell** tab in the Render dashboard and run:
    ```bash
    python manage.py migrate
-   python manage.py generate_synthetic_data
    ```
-   *(Note: You will need to repeat step 7 every time the server restarts on the free tier).*
+   *(Note: A fresh ephemeral SQLite database requires migrations again if the file is lost. Seed only a disposable demo database.)*
 
 ---
 
@@ -124,6 +124,6 @@ Vercel runs Django as a stateless serverless function. Because of the ephemeral 
    - Open a terminal in your local project directory.
    - Run `vercel env pull` to download the `DATABASE_URL` to your local `.env` file.
    - Run migrations against the remote DB: `python manage.py migrate`
-   - Generate initial data: `python manage.py generate_synthetic_data`
+   - Add real event records through the admin interface. For a demo, use a separate disposable database and confirm the target before running any synthetic-data command.
 
-Your Vercel app will now display the data!
+Your Vercel app can now use the initialized database.

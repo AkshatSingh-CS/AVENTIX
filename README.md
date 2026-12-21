@@ -50,17 +50,18 @@ Everything here is free and runs locally — no paid APIs, no cloud services req
 ### Setup
  
 ```bash
-git clone https://github.com/<your-username>/aventix.git
-cd aventix
+git clone https://github.com/AkshatSingh-CS/AVENTIX.git
+cd AVENTIX
 python -m venv venv
 source venv/bin/activate      # Windows: venv\Scripts\activate
 pip install -r requirements.txt
  
 python manage.py migrate
-python manage.py generate_synthetic_data   # loads 30 sample events
 python manage.py createsuperuser           # optional, for /admin access
 python manage.py runserver
 ```
+
+**Optional demo data (fresh, disposable database only):** `python manage.py generate_synthetic_data` replaces every existing Event record before generating sample data, including an intentionally invalid record. Do not run this command against a database containing real event records (including a remote database selected via `DATABASE_URL`). The dashboard can run without synthetic data.
 
 Visit `http://127.0.0.1:8000/` for the dashboard and `http://127.0.0.1:8000/admin/` to manage event records.
 
