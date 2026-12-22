@@ -97,8 +97,9 @@ def add_score(df):
     # Multiply by 100 for a 0-100 scale output
     df['score'] = score_components.mean(axis=1) * 100 
     
-    # Only score rows where is_valid is True and feedback_tier is not 'No Data'
-    mask = df['is_valid'] & (df['feedback_tier'] != 'No Data')
+    # The documented scoring policy requires at least five feedback responses.
+    eligible_tiers = ['Low Confidence', 'Moderate Confidence', 'High Confidence']
+    mask = df['is_valid'] & df['feedback_tier'].isin(eligible_tiers)
     df.loc[~mask, 'score'] = np.nan
     
     return df

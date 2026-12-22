@@ -133,3 +133,16 @@ class AnalyticsLogicTests(TestCase):
         # final_score = (1.0 + 1.0 + 1.0)/3 * 100 = 100.0
         self.assertAlmostEqual(df.iloc[0]['score'], 100.0)
         self.assertTrue(pd.isna(df.iloc[1]['score']))
+
+    def test_scoring_requires_at_least_five_feedback_responses(self):
+        df = pd.DataFrame({
+            'is_valid': [True] * 6,
+            'attendance': [50] * 6,
+            'conversion_rate': [100.0] * 6,
+            'completion_rate': [100.0] * 6,
+            'feedback_rating': [5.0] * 6,
+            'feedback_responses': [0, 1, 4, 5, 20, 50],
+        })
+        df = add_score(add_reliability_tier(df))
+        self.assertTrue(df.loc[:2, 'score'].isna().all())
+        self.assertTrue((df.loc[3:, 'score'] == 100.0).all())
