@@ -99,7 +99,9 @@ def add_score(df):
     
     # The documented scoring policy requires at least five feedback responses.
     eligible_tiers = ['Low Confidence', 'Moderate Confidence', 'High Confidence']
-    mask = df['is_valid'] & df['feedback_tier'].isin(eligible_tiers)
+    # A response count alone cannot establish feedback quality when the rating is missing.
+    mask = (df['is_valid'] & df['feedback_tier'].isin(eligible_tiers)
+            & df['feedback_rating'].between(1, 5))
     df.loc[~mask, 'score'] = np.nan
     
     return df

@@ -146,3 +146,16 @@ class AnalyticsLogicTests(TestCase):
         df = add_score(add_reliability_tier(df))
         self.assertTrue(df.loc[:2, 'score'].isna().all())
         self.assertTrue((df.loc[3:, 'score'] == 100.0).all())
+
+    def test_scoring_requires_an_actual_in_range_feedback_rating(self):
+        df = pd.DataFrame({
+            'is_valid': [True] * 5,
+            'attendance': [50] * 5,
+            'conversion_rate': [100.0] * 5,
+            'completion_rate': [100.0] * 5,
+            'feedback_rating': [None, 0.0, 6.0, float('inf'), 5.0],
+            'feedback_tier': ['High Confidence'] * 5,
+        })
+        scored = add_score(df)
+        self.assertTrue(scored.loc[:3, 'score'].isna().all())
+        self.assertEqual(scored.loc[4, 'score'], 100.0)
