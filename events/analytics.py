@@ -27,19 +27,25 @@ def validate(df):
     df['is_valid'] = True
     df['data_issue'] = ""
     
-    # Flag (never silently drop) rows where attendance > registrations or completion > attendance
-    mask1 = df['attendance'] > df['registrations']
-    mask2 = df['completion'] > df['attendance']
-    
-    df.loc[mask1, 'is_valid'] = False
-    df.loc[mask1, 'data_issue'] = "Attendance > Registrations"
-    
-    df.loc[mask2, 'is_valid'] = False
-    df.loc[mask2, 'data_issue'] = "Completion > Attendance"
-    
-    mask3 = mask1 & mask2
-    df.loc[mask3, 'data_issue'] = "Attendance > Registrations & Completion > Attendance"
-    
+    # Re-check the model's numeric rules for records that bypassed clean().
+    # Preserve every reason when several rules fail; never drop the row.
+    issues = [
+        (df['attendance'] > df['registrations'], "Attendance > Registrations"),
+        (df['completion'] > df['attendance'], "Completion > Attendance"),
+        (df['registrations'] < 0, "Negative registrations"),
+        (df['attendance'] < 0, "Negative attendance"),
+        (df['completion'] < 0, "Negative completion"),
+        (df['feedback_responses'] < 0, "Negative feedback responses"),
+        (df['feedback_rating'].notna() & ~df['feedback_rating'].between(1, 5),
+         "Feedback rating outside 1–5"),
+    ]
+    for mask, reason in issues:
+        df.loc[mask, 'is_valid'] = False
+        previous = df.loc[mask, 'data_issue']
+        df.loc[mask, 'data_issue'] = previous.map(
+            lambda value: f"{value} & {reason}" if value else reason
+        )
+
     return df
 
 def add_metrics(df):
@@ -118,10 +124,13 @@ def add_insights(df):
             'att_25': group_df['attendance'].quantile(0.25) if not group_df['attendance'].dropna().empty else np.nan,
         })
         
-    global_stats = get_group_stats(df)
+    # Invalid records remain in the warning panel, but must not influence
+    # the comparison thresholds used to describe valid records.
+    valid_records = df.loc[df['is_valid']]
+    global_stats = get_group_stats(valid_records)
     
     type_stats = {}
-    for ev_type, group in df.groupby('event_type'):
+    for ev_type, group in valid_records.groupby('event_type'):
         if len(group) >= 4:
             type_stats[ev_type] = get_group_stats(group)
         else:
