@@ -4,7 +4,7 @@ import unittest
 
 import pandas as pd
 
-from .analytics import validate
+from .analytics import add_insights, validate
 
 
 class DataQualityValidationTests(unittest.TestCase):
@@ -61,3 +61,32 @@ class DataQualityValidationTests(unittest.TestCase):
         self.assertTrue(result.empty)
         self.assertIn('is_valid', result.columns)
         self.assertIn('data_issue', result.columns)
+
+
+class InsightReferenceTests(unittest.TestCase):
+    def test_invalid_records_do_not_distort_valid_event_benchmarks(self):
+        records = [
+            {'event_type': 'Workshop', 'is_valid': True, 'score': None,
+             'feedback_rating': rating, 'attendance': attendance,
+             'conversion_rate': 80.0, 'completion_rate': 80.0,
+             'feedback_tier': 'High Confidence'}
+            for rating, attendance in [(4, 10), (3, 15), (2, 20), (1, 30)]
+        ]
+        baseline = add_insights(pd.DataFrame(records))
+        self.assertEqual(baseline.loc[0, 'headline_insight'], 'High Quality / Low Reach')
+        invalid = [dict(records[0], is_valid=False, feedback_rating=100, attendance=1000)] * 2
+        combined = add_insights(pd.DataFrame(records + invalid))
+        self.assertEqual(combined.loc[:3, 'headline_insight'].tolist(),
+                         baseline['headline_insight'].tolist())
+        self.assertEqual(combined.loc[4:, 'headline_insight'].tolist(),
+                         ['Data Quality Issue', 'Data Quality Issue'])
+
+    def test_all_invalid_records_still_receive_an_insight(self):
+        records = pd.DataFrame([{
+            'event_type': 'Workshop', 'is_valid': False, 'score': None,
+            'feedback_rating': 99, 'attendance': 1000,
+            'conversion_rate': 1000.0, 'completion_rate': 100.0,
+            'feedback_tier': 'High Confidence',
+        }])
+        result = add_insights(records)
+        self.assertEqual(result.loc[0, 'headline_insight'], 'Data Quality Issue')
