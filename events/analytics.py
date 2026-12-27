@@ -118,10 +118,13 @@ def add_insights(df):
             'att_25': group_df['attendance'].quantile(0.25) if not group_df['attendance'].dropna().empty else np.nan,
         })
         
-    global_stats = get_group_stats(df)
+    # Invalid events remain visible as data-quality warnings, but must not
+    # distort the reference distributions used to assess valid events.
+    reference_df = df.loc[df['is_valid']]
+    global_stats = get_group_stats(reference_df)
     
     type_stats = {}
-    for ev_type, group in df.groupby('event_type'):
+    for ev_type, group in reference_df.groupby('event_type'):
         if len(group) >= 4:
             type_stats[ev_type] = get_group_stats(group)
         else:
