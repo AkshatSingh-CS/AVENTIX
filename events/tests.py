@@ -3,6 +3,8 @@ import numpy as np
 from django.test import TestCase
 from django.core.exceptions import ValidationError
 from datetime import date
+from unittest.mock import patch
+from . import analytics
 from .models import Event
 from .analytics import add_metrics, add_reliability_tier, add_score, add_insights
 
@@ -133,3 +135,49 @@ class AnalyticsLogicTests(TestCase):
         # final_score = (1.0 + 1.0 + 1.0)/3 * 100 = 100.0
         self.assertAlmostEqual(df.iloc[0]['score'], 100.0)
         self.assertTrue(pd.isna(df.iloc[1]['score']))
+
+
+class DashboardAggregateTests(TestCase):
+    def setUp(self):
+        self.valid = {
+            'id': 1, 'name': 'Valid', 'event_type': 'Workshop',
+            'department': 'CS', 'academic_year': '2025-26',
+            'registrations': 100, 'attendance': 50, 'completion': 40,
+            'feedback_rating': 4.0, 'feedback_responses': 2,
+        }
+        self.invalid = {
+            **self.valid, 'id': 2, 'name': 'Invalid', 'department': 'IT',
+            'attendance': 300, 'feedback_rating': 1.0,
+        }
+
+    def test_invalid_rows_affect_warnings_only(self):
+        with patch.object(analytics, 'load_dataframe', return_value=pd.DataFrame([self.valid, self.invalid])):
+            with patch.object(analytics, 'make_charts') as make_charts:
+                dashboard = analytics.compute_dashboard()
+
+        self.assertEqual(dashboard['kpis'], {
+            'total_events': 1, 'total_registrations': 100,
+            'total_attendance': 50, 'overall_conversion': 50.0,
+            'average_feedback': 4.0,
+        })
+        for group in ('department_summary', 'event_type_summary', 'academic_year_summary'):
+            self.assertEqual(len(dashboard[group]), 1)
+            self.assertEqual(dashboard[group][0]['events'], 1)
+            self.assertEqual(dashboard[group][0]['avg_attendance'], 50.0)
+        self.assertEqual(make_charts.call_args.args[0]['id'].tolist(), [1])
+        self.assertEqual([row['name'] for row in dashboard['ranked_events']], ['Valid'])
+        self.assertEqual(
+            [(row['name'], row['is_valid']) for row in dashboard['warnings']],
+            [('Valid', True), ('Invalid', False)],
+        )
+
+    def test_all_invalid_and_empty_datasets(self):
+        for rows in ([self.invalid], []):
+            with self.subTest(rows=len(rows)):
+                with patch.object(analytics, 'load_dataframe', return_value=pd.DataFrame(rows)):
+                    dashboard = analytics.compute_dashboard()
+                self.assertTrue(all(value == 0 for value in dashboard['kpis'].values()))
+                for group in ('department_summary', 'event_type_summary', 'academic_year_summary', 'ranked_events'):
+                    self.assertEqual(dashboard[group], [])
+                self.assertEqual(dashboard['chart_paths'], {})
+                self.assertEqual(len(dashboard['warnings']), len(rows))

@@ -231,33 +231,35 @@ def compute_dashboard():
     df = add_reliability_tier(df)
     df = add_score(df)
     df = add_insights(df)
-    
+
+    valid_df = df.loc[df['is_valid']].copy()
+    registrations = int(valid_df['registrations'].sum()) if not valid_df.empty else 0
+    attendance = int(valid_df['attendance'].sum()) if not valid_df.empty else 0
+    average_feedback = valid_df['feedback_rating'].mean() if not valid_df.empty else np.nan
     kpis = {
-        'total_events': len(df),
-        'total_registrations': int(df['registrations'].sum()) if not df.empty else 0,
-        'total_attendance': int(df['attendance'].sum()) if not df.empty else 0,
-        'overall_conversion': round((df['attendance'].sum() / df['registrations'].sum() * 100), 2) if not df.empty and df['registrations'].sum() > 0 else 0,
-        'average_feedback': round(df['feedback_rating'].mean(), 2) if not df.empty and pd.notna(df['feedback_rating'].mean()) else 0
+        'total_events': len(valid_df),
+        'total_registrations': registrations,
+        'total_attendance': attendance,
+        'overall_conversion': round(attendance / registrations * 100, 2) if registrations > 0 else 0,
+        'average_feedback': round(average_feedback, 2) if pd.notna(average_feedback) else 0
     }
-    
-    if not df.empty:
-        valid_df = df[df['is_valid']].copy()
-        valid_df = valid_df.sort_values(by='score', ascending=False, na_position='last')
-        ranked_events = valid_df.to_dict('records')
-        
-        dept_summary = df.groupby('department').agg(
+
+    if not valid_df.empty:
+        ranked_events = valid_df.sort_values(by='score', ascending=False, na_position='last').to_dict('records')
+
+        dept_summary = valid_df.groupby('department').agg(
             events=('id', 'count'),
             avg_attendance=('attendance', 'mean'),
             avg_feedback=('feedback_rating', 'mean')
         ).reset_index().to_dict('records')
 
-        type_summary = df.groupby('event_type').agg(
+        type_summary = valid_df.groupby('event_type').agg(
             events=('id', 'count'),
             avg_attendance=('attendance', 'mean'),
             avg_feedback=('feedback_rating', 'mean')
         ).reset_index().to_dict('records')
 
-        year_summary = df.groupby('academic_year').agg(
+        year_summary = valid_df.groupby('academic_year').agg(
             events=('id', 'count'),
             avg_attendance=('attendance', 'mean'),
             avg_feedback=('feedback_rating', 'mean')
@@ -275,17 +277,19 @@ def compute_dashboard():
                     if pd.isna(v):
                         row[k] = None
 
-        warnings = df[(df['low_reliability_tag'] == True) | (df['is_valid'] == False)][
-            ['name', 'feedback_tier', 'data_issue', 'low_reliability_tag', 'is_valid']
-        ].to_dict('records')
     else:
         ranked_events = []
         dept_summary = []
         type_summary = []
         year_summary = []
-        warnings = []
-        
-    chart_paths = make_charts(df)
+
+    warnings = []
+    if not df.empty:
+        warnings = df[df['low_reliability_tag'] | ~df['is_valid']][
+            ['name', 'feedback_tier', 'data_issue', 'low_reliability_tag', 'is_valid']
+        ].to_dict('records')
+
+    chart_paths = make_charts(valid_df)
     
     return {
         'kpis': kpis,
