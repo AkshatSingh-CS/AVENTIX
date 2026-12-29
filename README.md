@@ -91,19 +91,21 @@ python manage.py test
  
 | Field | Type | Rule |
 |---|---|---|
-| `event_id` | AutoField (PK) | Auto-generated |
+| `id` | BigAutoField (PK) | Auto-generated |
 | `name` | CharField | Required |
-| `event_type` | CharField (choices) | Required — Workshop, Seminar, Cultural, Fest, Sports |
-| `department` | CharField (choices) | Required — fixed list to prevent typos |
-| `academic_year` | CharField (choices) | Required — one consistent format, e.g. `2025-26` |
+| `event_type` | CharField (choices) | Required — Workshop, Seminar, Conference, Meeting |
+| `department` | CharField (choices) | Required — `CS`, `Engineering`, `Business`, `Arts`, or `Science` |
+| `academic_year` | CharField (choices) | Required — `2023-2024` or `2024-2025` |
 | `event_date` | DateField | Required |
 | `status` | CharField (choices) | Planned / Completed / Cancelled. Only `Completed` events enter analytics. |
 | `registrations` | PositiveIntegerField | ≥ 0 |
 | `attendance` | PositiveIntegerField | ≥ 0 and ≤ `registrations` |
 | `completion` | PositiveIntegerField (optional) | ≥ 0 and ≤ `attendance`; null = not tracked |
-| `feedback_rating` | FloatField (optional) | 1.0–5.0; null if `feedback_responses` = 0 |
+| `feedback_rating` | FloatField (optional) | 1.0–5.0 when supplied; zero responses are classified as No Data |
 | `feedback_responses` | PositiveIntegerField | ≥ 0 |
  
+The combination of `name`, `event_date`, and `department` must be unique.
+
 Validation is enforced at the model layer (`clean()`), the form layer, and re-checked in the Pandas layer. Invalid rows are **flagged**, not deleted — they stay visible in the dashboard's Data Quality Warnings panel.
  
 ---
