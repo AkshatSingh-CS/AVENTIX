@@ -57,10 +57,12 @@ source venv/bin/activate      # Windows: venv\Scripts\activate
 pip install -r requirements.txt
  
 python manage.py migrate
-python manage.py generate_synthetic_data   # loads 30 sample events
+python manage.py generate_synthetic_data   # loads 30 sample events into an empty database
 python manage.py createsuperuser           # optional, for /admin access
 python manage.py runserver
 ```
+
+To refresh a disposable demo database, run `python manage.py generate_synthetic_data --replace`. This replaces all event records.
 
 Visit `http://127.0.0.1:8000/` for the dashboard and `http://127.0.0.1:8000/admin/` to manage event records.
 

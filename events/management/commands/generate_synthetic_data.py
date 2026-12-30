@@ -1,4 +1,5 @@
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
 from events.models import Event
 from datetime import date, timedelta
 import random
@@ -6,8 +7,19 @@ import random
 class Command(BaseCommand):
     help = 'Generates 30 synthetic events for AVENTIX for testing purposes.'
 
-    def handle(self, *args, **kwargs):
-        Event.objects.all().delete()
+    def add_arguments(self, parser):
+        parser.add_argument(
+            '--replace', action='store_true',
+            help='Replace all existing events in a disposable demo database.',
+        )
+
+    @transaction.atomic
+    def handle(self, *args, **options):
+        if Event.objects.exists() and not options['replace']:
+            raise CommandError(
+                'Events already exist. Use an empty demo database or pass --replace '
+                'to replace all events in a disposable database.'
+            )
         
         departments = [Event.Department.CS, Event.Department.ENGINEERING, Event.Department.BUSINESS, Event.Department.ARTS, Event.Department.SCIENCE]
         event_types = [Event.EventType.WORKSHOP, Event.EventType.SEMINAR, Event.EventType.CONFERENCE, Event.EventType.MEETING]
@@ -66,22 +78,22 @@ class Command(BaseCommand):
         ))
 
         # Random Seed for reproducibility
-        random.seed(42)
+        rng = random.Random(42)
 
         # Normal events to make it exactly 30
-        for i in range(7, 31):
-            reg = random.randint(20, 200)
-            att = random.randint(int(reg * 0.4), reg)
-            comp = random.randint(int(att * 0.5), att)
-            fb_resp = random.randint(5, att)
-            fb_rat = round(random.uniform(2.5, 5.0), 1) if fb_resp > 0 else None
+        for i in range(7, 30):
+            reg = rng.randint(20, 200)
+            att = rng.randint(int(reg * 0.4), reg)
+            comp = rng.randint(int(att * 0.5), att)
+            fb_resp = rng.randint(5, att)
+            fb_rat = round(rng.uniform(2.5, 5.0), 1) if fb_resp > 0 else None
             
             # Ensure unique names
             events.append(Event(
                 name=f"Standard Event {i}",
-                event_type=random.choice(event_types),
-                department=random.choice(departments),
-                academic_year=random.choice(years),
+                event_type=rng.choice(event_types),
+                department=rng.choice(departments),
+                academic_year=rng.choice(years),
                 event_date=base_date + timedelta(days=i),
                 status=Event.Status.COMPLETED,
                 registrations=reg,
@@ -91,11 +103,8 @@ class Command(BaseCommand):
                 feedback_responses=fb_resp
             ))
 
-        for event in events:
-            try:
-                event.clean()
-            except Exception:
-                pass # deliberately ignore so we can save invalid records
-            event.save()
-            
-        self.stdout.write(self.style.SUCCESS(f'Successfully generated 30 synthetic events.'))
+        if options['replace']:
+            Event.objects.all().delete()
+        # Bulk insert includes the deliberately inconsistent data-quality fixture.
+        Event.objects.bulk_create(events)
+        self.stdout.write(self.style.SUCCESS(f'Successfully generated {len(events)} synthetic events.'))
