@@ -1,6 +1,9 @@
 import pandas as pd
 import numpy as np
 from django.test import TestCase
+from django.core.management import call_command, CommandError
+from io import StringIO
+from unittest.mock import patch
 from django.core.exceptions import ValidationError
 from datetime import date
 from .models import Event
@@ -133,3 +136,34 @@ class AnalyticsLogicTests(TestCase):
         # final_score = (1.0 + 1.0 + 1.0)/3 * 100 = 100.0
         self.assertAlmostEqual(df.iloc[0]['score'], 100.0)
         self.assertTrue(pd.isna(df.iloc[1]['score']))
+
+class SyntheticDataCommandTests(TestCase):
+    def seed(self, **options):
+        return call_command('generate_synthetic_data', stdout=StringIO(), **options)
+
+    def test_seeds_thirty_reproducible_events(self):
+        self.seed()
+        before = list(Event.objects.order_by('name').values(
+            'name', 'registrations', 'attendance', 'completion', 'feedback_rating',
+        ))
+        self.assertEqual(len(before), 30)
+        self.assertTrue(Event.objects.filter(name='Invalid Data Event').exists())
+        self.seed(replace=True)
+        self.assertEqual(list(Event.objects.order_by('name').values(
+            'name', 'registrations', 'attendance', 'completion', 'feedback_rating',
+        )), before)
+
+    def test_refuses_to_replace_existing_events_by_default(self):
+        self.seed()
+        before = list(Event.objects.order_by('pk').values_list('pk', flat=True))
+        with self.assertRaisesMessage(CommandError, 'Events already exist'):
+            self.seed()
+        self.assertEqual(list(Event.objects.order_by('pk').values_list('pk', flat=True)), before)
+
+    def test_failed_replacement_rolls_back_deletion(self):
+        self.seed()
+        before = list(Event.objects.order_by('pk').values_list('pk', flat=True))
+        with patch.object(Event.objects, 'bulk_create', side_effect=RuntimeError('insert failed')):
+            with self.assertRaisesMessage(RuntimeError, 'insert failed'):
+                self.seed(replace=True)
+        self.assertEqual(list(Event.objects.order_by('pk').values_list('pk', flat=True)), before)
