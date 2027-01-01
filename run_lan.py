@@ -1,7 +1,7 @@
-import os
 import socket
 import subprocess
 import sys
+from pathlib import Path
 
 def get_lan_ip():
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -39,8 +39,12 @@ def main():
     print("Make sure your firewall allows inbound connections on port 8000!")
     print("="*50 + "\n")
     
-    # Run the server
-    subprocess.run([sys.executable, "manage.py", "runserver", f"0.0.0.0:{port}"])
+    project_root = Path(__file__).resolve().parent
+    result = subprocess.run(
+        [sys.executable, "manage.py", "runserver", f"0.0.0.0:{port}"],
+        cwd=project_root,
+    )
+    return result.returncode
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())
